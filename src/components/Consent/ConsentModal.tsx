@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { Shield, CheckCircle2 } from 'lucide-react';
+
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 interface ConsentModalProps {
   onComplete: () => void;
 }
 
 export function ConsentModal({ onComplete }: ConsentModalProps) {
-  const { user } = useAuth();
+  const { session } = useAuth();
   const [consents, setConsents] = useState({
     data_processing: false,
     marketing: false,
@@ -30,37 +31,27 @@ export function ConsentModal({ onComplete }: ConsentModalProps) {
       return;
     }
 
-    if (!user) return;
+    if (!session) return;
 
     setLoading(true);
     setError('');
 
     try {
-      const ipResponse = await fetch('https://api.ipify.org?format=json');
-      const { ip } = await ipResponse.json();
-
-      const consentRecords = Object.entries(consents).map(([type, granted]) => ({
-        user_id: user.id,
-        consent_type: type,
-        granted,
-        ip_address: ip,
-      }));
-
-      const { error: insertError } = await supabase
-        .from('user_consents')
-        .insert(consentRecords);
-
-      if (insertError) throw insertError;
-
-      await supabase
-        .from('audit_logs')
-        .insert({
-          user_id: user.id,
-          action: 'consent_granted',
-          resource_type: 'user_consents',
-          resource_id: user.id,
-          ip_address: ip,
+      for (const [type, granted] of Object.entries(consents)) {
+        const res = await fetch(`${API_URL}/consents.php`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${session}`
+          },
+          body: JSON.stringify({
+            consent_type: type,
+            granted
+          })
         });
+
+        if (!res.ok) throw new Error('Failed to save consents');
+      }
 
       onComplete();
     } catch (err) {

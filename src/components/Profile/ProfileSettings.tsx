@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { ImageUploader } from '../Upload/ImageUploader';
-import { User, Mail, MapPin, Save, AlertCircle, CheckCircle } from 'lucide-react';
+import { User, MapPin, Save, AlertCircle, CheckCircle } from 'lucide-react';
+
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 export function ProfileSettings() {
-  const { profile } = useAuth();
+  const { profile, session, updateProfileContext } = useAuth();
   const [displayName, setDisplayName] = useState(profile?.display_name || '');
   const [bio, setBio] = useState(profile?.bio || '');
   const [location, setLocation] = useState(profile?.location || '');
@@ -15,23 +16,41 @@ export function ProfileSettings() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!profile) return;
+    if (!profile || !session) return;
 
     setLoading(true);
     setMessage(null);
 
     try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({
+      const res = await fetch(`${API_URL}/profile.php`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session}`
+        },
+        body: JSON.stringify({
           display_name: displayName.trim(),
           bio: bio.trim(),
           location: location.trim(),
           avatar_url: avatarUrl || null,
         })
-        .eq('id', profile.id);
+      });
 
-      if (error) throw error;
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to update profile');
+      
+      // We might need a way to refresh profile in context. 
+      // Assuming AuthContext handles its own updates or a function is passed.
+      if (updateProfileContext) {
+        updateProfileContext({
+          ...profile,
+          display_name: displayName.trim(),
+          bio: bio.trim(),
+          location: location.trim(),
+          avatar_url: avatarUrl || null,
+        });
+      }
+      
       setMessage({ type: 'success', text: 'Profile updated successfully!' });
     } catch (err: any) {
       setMessage({ type: 'error', text: err.message || 'Failed to update profile' });

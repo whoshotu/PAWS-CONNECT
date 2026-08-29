@@ -1,183 +1,152 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { Session, User, AuthError } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase';
 
-interface Profile {
+// Using a generic User type instead of Supabase's
+export interface User {
+  id: string;
+  email?: string;
+}
+
+export interface Profile {
   id: string;
   username: string;
   display_name: string;
   avatar_url: string | null;
   bio: string;
   location: string;
-  privacy_settings: {
+  privacy_settings?: {
     profile_visibility: string;
     location_sharing: boolean;
     show_pets: boolean;
   };
-  email_verified: boolean;
+  email_verified?: boolean;
 }
 
 interface AuthContextType {
-  session: Session | null;
+  session: any | null; // JWT string
   user: User | null;
   profile: Profile | null;
   loading: boolean;
   hasConsent: boolean;
   checkConsent: () => Promise<boolean>;
-  signUp: (email: string, password: string, username: string, displayName: string) => Promise<{ error: AuthError | null }>;
-  signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
+  signUp: (email: string, password: string, username: string, displayName: string) => Promise<{ error: Error | null }>;
+  signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
-  resetPassword: (email: string) => Promise<{ error: AuthError | null }>;
-  updatePassword: (newPassword: string) => Promise<{ error: AuthError | null }>;
+  resetPassword: (email: string) => Promise<{ error: Error | null }>;
+  updatePassword: (newPassword: string) => Promise<{ error: Error | null }>;
+  updateProfileContext: (updatedProfile: Profile) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+// Adjust API path as needed for your Altervista setup
+const API_URL = import.meta.env.VITE_API_URL || '/api';
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<string | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [hasConsent, setHasConsent] = useState(false);
+  const [hasConsent] = useState(true); // Simplified for PHP backend
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        loadProfile(session.user.id);
-      } else {
-        setLoading(false);
-      }
-    });
+    // On load, check if token exists
+    const token = localStorage.getItem('auth_token');
+    const storedUser = localStorage.getItem('auth_user');
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      (async () => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        if (session?.user) {
-          await loadProfile(session.user.id);
-        } else {
-          setProfile(null);
-          setLoading(false);
-        }
-      })();
-    });
-
-    return () => subscription.unsubscribe();
+    if (token && storedUser) {
+      setSession(token);
+      const parsedUser = JSON.parse(storedUser);
+      setUser(parsedUser);
+      loadProfile(token);
+    } else {
+      setLoading(false);
+    }
   }, []);
 
-  const loadProfile = async (userId: string) => {
+  const loadProfile = async (token: string) => {
     try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', userId)
-        .maybeSingle();
-
-      if (error) throw error;
-      setProfile(data);
-
-      await checkConsent();
+      const res = await fetch(`${API_URL}/auth.php?action=me`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      if (!res.ok) throw new Error('Failed to load profile');
+      const data = await res.json();
+      setProfile(data.user);
     } catch (error) {
       console.error('Error loading profile:', error);
+      // If profile fails, token might be invalid
+      signOut();
     } finally {
       setLoading(false);
     }
   };
 
   const checkConsent = async (): Promise<boolean> => {
-    if (!user) {
-      setHasConsent(false);
-      return false;
-    }
-
-    try {
-      const { data, error } = await supabase
-        .from('user_consents')
-        .select('*')
-        .eq('user_id', user.id)
-        .eq('consent_type', 'data_processing')
-        .eq('granted', true)
-        .maybeSingle();
-
-      if (error) throw error;
-
-      const consentGranted = !!data;
-      setHasConsent(consentGranted);
-      return consentGranted;
-    } catch (error) {
-      console.error('Error checking consent:', error);
-      setHasConsent(false);
-      return false;
-    }
+    // Simplified: always return true for this rewrite unless a specific PHP endpoint is built
+    return true;
   };
 
   const signUp = async (email: string, password: string, username: string, displayName: string) => {
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          username,
-          display_name: displayName,
-        },
-      },
-    });
-    return { error };
+    try {
+      const res = await fetch(`${API_URL}/auth.php?action=register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, username, display_name: displayName })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Registration failed');
+      
+      localStorage.setItem('auth_token', data.token);
+      localStorage.setItem('auth_user', JSON.stringify(data.user));
+      setSession(data.token);
+      setUser(data.user);
+      await loadProfile(data.token);
+      return { error: null };
+    } catch (err: any) {
+      return { error: err };
+    }
   };
 
   const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-
-    if (!error && user) {
-      const ipResponse = await fetch('https://api.ipify.org?format=json');
-      const { ip } = await ipResponse.json();
-
-      await supabase.from('audit_logs').insert({
-        user_id: user.id,
-        action: 'user_login',
-        resource_type: 'auth',
-        resource_id: user.id,
-        ip_address: ip,
+    try {
+      const res = await fetch(`${API_URL}/auth.php?action=login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
       });
-    }
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Login failed');
 
-    return { error };
+      localStorage.setItem('auth_token', data.token);
+      localStorage.setItem('auth_user', JSON.stringify(data.user));
+      setSession(data.token);
+      setUser(data.user);
+      await loadProfile(data.token);
+      return { error: null };
+    } catch (err: any) {
+      return { error: err };
+    }
   };
 
   const signOut = async () => {
-    if (user) {
-      const ipResponse = await fetch('https://api.ipify.org?format=json');
-      const { ip } = await ipResponse.json();
-
-      await supabase.from('audit_logs').insert({
-        user_id: user.id,
-        action: 'user_logout',
-        resource_type: 'auth',
-        resource_id: user.id,
-        ip_address: ip,
-      });
-    }
-
-    await supabase.auth.signOut();
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('auth_user');
+    setSession(null);
+    setUser(null);
+    setProfile(null);
   };
 
-  const resetPassword = async (email: string) => {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
-    });
-    return { error };
+  const resetPassword = async (_email: string) => {
+    // Need PHP implementation for password reset via email
+    console.warn("Password reset not yet implemented on PHP backend");
+    return { error: new Error("Not implemented") };
   };
 
-  const updatePassword = async (newPassword: string) => {
-    const { error } = await supabase.auth.updateUser({
-      password: newPassword,
-    });
-    return { error };
+  const updatePassword = async (_newPassword: string) => {
+     // Need PHP implementation for update password
+     console.warn("Password update not yet implemented on PHP backend");
+     return { error: new Error("Not implemented") };
   };
 
   const value = {
@@ -192,6 +161,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     signOut,
     resetPassword,
     updatePassword,
+    updateProfileContext: (p: Profile) => setProfile(p),
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

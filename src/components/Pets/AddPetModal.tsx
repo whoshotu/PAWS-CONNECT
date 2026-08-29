@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { ImageUploader } from '../Upload/ImageUploader';
 import { X, AlertCircle } from 'lucide-react';
+
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 interface AddPetModalProps {
   onClose: () => void;
@@ -10,7 +11,7 @@ interface AddPetModalProps {
 }
 
 export function AddPetModal({ onClose, onPetAdded }: AddPetModalProps) {
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const [name, setName] = useState('');
   const [species, setSpecies] = useState('dog');
   const [breed, setBreed] = useState('');
@@ -22,25 +23,30 @@ export function AddPetModal({ onClose, onPetAdded }: AddPetModalProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
+    if (!user || !session) return;
 
     setError('');
     setLoading(true);
 
     try {
-      const { error: insertError } = await supabase
-        .from('pets')
-        .insert({
-          owner_id: user.id,
+      const res = await fetch(`${API_URL}/pets.php`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session}`
+        },
+        body: JSON.stringify({
           name: name.trim(),
           species,
           breed: breed.trim(),
           birth_date: birthDate || null,
           microchip_id: microchipId.trim() || null,
           photo_url: photoUrl || null,
-        });
+        })
+      });
 
-      if (insertError) throw insertError;
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to add pet');
       onPetAdded();
     } catch (err: any) {
       setError(err.message || 'Failed to add pet');

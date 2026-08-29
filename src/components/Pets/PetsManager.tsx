@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
-import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { Plus, Loader2 } from 'lucide-react';
 import { PetCard } from './PetCard';
 import { AddPetModal } from './AddPetModal';
+
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 interface Pet {
   id: string;
@@ -17,26 +18,24 @@ interface Pet {
 }
 
 export function PetsManager() {
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const [pets, setPets] = useState<Pet[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
 
   useEffect(() => {
     loadPets();
-  }, []);
+  }, [session]);
 
   const loadPets = async () => {
-    if (!user) return;
+    if (!user || !session) return;
 
     try {
-      const { data, error } = await supabase
-        .from('pets')
-        .select('*')
-        .eq('owner_id', user.id)
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
+      const res = await fetch(`${API_URL}/pets.php`, {
+        headers: { 'Authorization': `Bearer ${session}` }
+      });
+      if (!res.ok) throw new Error('Failed to load pets');
+      const data = await res.json();
       setPets(data || []);
     } catch (error) {
       console.error('Error loading pets:', error);

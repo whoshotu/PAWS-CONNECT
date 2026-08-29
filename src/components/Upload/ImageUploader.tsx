@@ -1,6 +1,8 @@
 import { useState, useRef } from 'react';
-import { supabase } from '../../lib/supabase';
-import { Upload, X, Loader2, Image as ImageIcon } from 'lucide-react';
+import { X, Loader2, Image as ImageIcon } from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
+
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 interface ImageUploaderProps {
   bucket: 'avatars' | 'pet-photos' | 'post-media';
@@ -15,6 +17,7 @@ export function ImageUploader({
   currentImage,
   maxSizeMB = 5
 }: ImageUploaderProps) {
+  const { session } = useAuth();
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState<string | null>(currentImage || null);
   const [error, setError] = useState('');
@@ -92,32 +95,34 @@ export function ImageUploader({
       return;
     }
 
+    if (!session) {
+      setError('You must be logged in to upload files');
+      return;
+    }
+
     setUploading(true);
     setError('');
 
     try {
       const compressed = await compressImage(file);
 
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Math.random().toString(36).substring(2)}_${Date.now()}.${fileExt}`;
-      const filePath = `${fileName}`;
+      const formData = new FormData();
+      formData.append('file', compressed, file.name);
+      formData.append('bucket', bucket);
 
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from(bucket)
-        .upload(filePath, compressed, {
-          cacheControl: '3600',
-          upsert: false,
-        });
+      const res = await fetch(`${API_URL}/upload.php`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${session}`
+        },
+        body: formData
+      });
 
-      if (uploadError) throw uploadError;
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to upload image');
 
-      const { data: urlData } = supabase.storage
-        .from(bucket)
-        .getPublicUrl(uploadData.path);
-
-      const imageUrl = urlData.publicUrl;
-      setPreview(imageUrl);
-      onUploadComplete(imageUrl);
+      setPreview(data.url);
+      onUploadComplete(data.url);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to upload image');
     } finally {

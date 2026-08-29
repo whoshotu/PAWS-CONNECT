@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../contexts/AuthContext';
 import { HealthRecordsList } from '../Health/HealthRecordsList';
 import { Calendar, Trash2, Heart, ChevronDown, ChevronUp } from 'lucide-react';
+
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 interface PetCardProps {
   pet: {
@@ -16,20 +18,20 @@ interface PetCardProps {
 }
 
 export function PetCard({ pet, onUpdate }: PetCardProps) {
+  const { session } = useAuth();
   const [deleting, setDeleting] = useState(false);
   const [showHealthRecords, setShowHealthRecords] = useState(false);
 
   const handleDelete = async () => {
-    if (!confirm(`Are you sure you want to remove ${pet.name}?`)) return;
+    if (!confirm(`Are you sure you want to remove ${pet.name}?`) || !session) return;
 
     setDeleting(true);
     try {
-      const { error } = await supabase
-        .from('pets')
-        .delete()
-        .eq('id', pet.id);
-
-      if (error) throw error;
+      const res = await fetch(`${API_URL}/pets.php?id=${pet.id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${session}` }
+      });
+      if (!res.ok) throw new Error('Failed to delete pet');
       onUpdate();
     } catch (error) {
       console.error('Error deleting pet:', error);

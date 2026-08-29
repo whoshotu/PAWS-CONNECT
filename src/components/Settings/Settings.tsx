@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { ConsentManager } from '../Consent/ConsentManager';
-import { UsageDashboard } from '../RateLimit/UsageDashboard';
-import { Shield, Bell, Eye, Lock, CreditCard, AlertCircle, CheckCircle } from 'lucide-react';
+import { Shield, Eye, Lock, CreditCard, AlertCircle, CheckCircle } from 'lucide-react';
+
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 export function Settings() {
-  const { profile } = useAuth();
+  const { profile, session, updateProfileContext } = useAuth();
   const [privacySettings, setPrivacySettings] = useState(profile?.privacy_settings || {
     profile_visibility: 'public',
     location_sharing: false,
@@ -16,18 +16,33 @@ export function Settings() {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const handleSavePrivacy = async () => {
-    if (!profile) return;
+    if (!profile || !session) return;
 
     setLoading(true);
     setMessage(null);
 
     try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ privacy_settings: privacySettings })
-        .eq('id', profile.id);
+      const res = await fetch(`${API_URL}/profile.php`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session}`
+        },
+        body: JSON.stringify({
+          privacy_settings: privacySettings
+        })
+      });
 
-      if (error) throw error;
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to update settings');
+      
+      if (updateProfileContext) {
+        updateProfileContext({
+          ...profile,
+          privacy_settings: privacySettings
+        });
+      }
+
       setMessage({ type: 'success', text: 'Privacy settings updated successfully!' });
     } catch (err: any) {
       setMessage({ type: 'error', text: err.message || 'Failed to update settings' });
@@ -59,7 +74,6 @@ export function Settings() {
       )}
 
       <div className="space-y-6">
-        <UsageDashboard />
 
         <ConsentManager />
 

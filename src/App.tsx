@@ -12,6 +12,7 @@ import { ProfileSettings } from './components/Profile/ProfileSettings';
 import { Settings } from './components/Settings/Settings';
 import { ConsentModal } from './components/Consent/ConsentModal';
 import { Loader2, PawPrint } from 'lucide-react';
+import { AccessibilityWidget } from './components/Accessibility/AccessibilityWidget';
 
 function AuthScreen() {
   const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>('login');
@@ -64,12 +65,20 @@ function Dashboard() {
               <PawPrint className="w-6 h-6 text-blue-600" />
               <span className="font-bold text-gray-900">Pawz-Connect</span>
             </div>
-            <p className="text-sm text-gray-600">
-              © 2025 Pawz-Connect. All rights reserved.
-            </p>
+            <div className="flex flex-col md:flex-row items-center gap-6">
+              <p className="text-sm text-gray-600">
+                © 2025 Pawz-Connect. All rights reserved.
+              </p>
+              <div className="flex gap-4 text-sm">
+                <a href="https://www.iubenda.com/privacy-policy/17009846" rel="noreferrer nofollow" target="_blank" className="text-gray-500 hover:text-blue-600 transition-colors">Privacy Policy</a>
+                <span className="text-gray-300">|</span>
+                <a href="#" role="button" className="iubenda-advertising-preferences-link text-gray-500 hover:text-blue-600 transition-colors">Customize advertising tracking</a>
+              </div>
+            </div>
           </div>
         </div>
       </footer>
+      <AccessibilityWidget />
     </div>
   );
 }

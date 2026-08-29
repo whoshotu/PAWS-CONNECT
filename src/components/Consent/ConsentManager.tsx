@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
-import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { Shield, Check, X } from 'lucide-react';
+
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 interface Consent {
   consent_type: string;
@@ -10,35 +11,25 @@ interface Consent {
 }
 
 export function ConsentManager() {
-  const { user } = useAuth();
+  const { session } = useAuth();
   const [consents, setConsents] = useState<Consent[]>([]);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
 
   useEffect(() => {
     loadConsents();
-  }, [user]);
+  }, [session]);
 
   const loadConsents = async () => {
-    if (!user) return;
+    if (!session) return;
 
     try {
-      const { data, error } = await supabase
-        .from('user_consents')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('granted_at', { ascending: false });
-
-      if (error) throw error;
-
-      const latestConsents = data?.reduce((acc, consent) => {
-        if (!acc[consent.consent_type]) {
-          acc[consent.consent_type] = consent;
-        }
-        return acc;
-      }, {} as Record<string, Consent>);
-
-      setConsents(Object.values(latestConsents || {}));
+      const res = await fetch(`${API_URL}/consents.php`, {
+        headers: { 'Authorization': `Bearer ${session}` }
+      });
+      if (!res.ok) throw new Error('Failed to load consents');
+      const data = await res.json();
+      setConsents(data || []);
     } catch (error) {
       console.error('Error loading consents:', error);
     } finally {
@@ -47,7 +38,7 @@ export function ConsentManager() {
   };
 
   const updateConsent = async (consentType: string, granted: boolean) => {
-    if (!user) return;
+    if (!session) return;
 
     if (consentType === 'data_processing' && !granted) {
       alert('Data processing consent is required to use this service. Please contact support if you wish to delete your account.');
@@ -57,29 +48,19 @@ export function ConsentManager() {
     setUpdating(true);
 
     try {
-      const ipResponse = await fetch('https://api.ipify.org?format=json');
-      const { ip } = await ipResponse.json();
-
-      const { error } = await supabase
-        .from('user_consents')
-        .insert({
-          user_id: user.id,
+      const res = await fetch(`${API_URL}/consents.php`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session}`
+        },
+        body: JSON.stringify({
           consent_type: consentType,
-          granted,
-          ip_address: ip,
-        });
+          granted
+        })
+      });
 
-      if (error) throw error;
-
-      await supabase
-        .from('audit_logs')
-        .insert({
-          user_id: user.id,
-          action: granted ? 'consent_granted' : 'consent_revoked',
-          resource_type: 'user_consents',
-          resource_id: user.id,
-          ip_address: ip,
-        });
+      if (!res.ok) throw new Error('Failed to update consent');
 
       await loadConsents();
     } catch (error) {

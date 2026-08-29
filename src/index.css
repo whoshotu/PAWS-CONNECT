@@ -1,3 +1,90 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Premium Dark Mode Global Styling overrides */
+html.dark {
+  background-color: #121212 !important;
+  color: #f3f4f6 !important;
+}
+
+html.dark body {
+  background-color: #121212 !important;
+  color: #f3f4f6 !important;
+}
+
+/* Dark mode class overrides for common containers */
+html.dark .bg-white {
+  background-color: #1a1a1a !important;
+  color: #f3f4f6 !important;
+}
+
+html.dark .bg-gray-50 {
+  background-color: #151515 !important;
+}
+
+html.dark .border-gray-200, 
+html.dark .border-gray-100 {
+  border-color: #2b2b2b !important;
+}
+
+html.dark .text-gray-900 {
+  color: #f3f4f6 !important;
+}
+
+html.dark .text-gray-800 {
+  color: #e5e7eb !important;
+}
+
+html.dark .text-gray-700 {
+  color: #d1d5db !important;
+}
+
+html.dark .text-gray-600 {
+  color: #9ca3af !important;
+}
+
+html.dark .text-gray-500 {
+  color: #9ca3af !important;
+}
+
+html.dark input, 
+html.dark textarea, 
+html.dark select {
+  background-color: #222222 !important;
+  color: #f3f4f6 !important;
+  border-color: #333333 !important;
+}
+
+html.dark input::placeholder, 
+html.dark textarea::placeholder {
+  color: #6b7280 !important;
+}
+
+html.dark .shadow-sm {
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.4) !important;
+}
+
+/* Accessibility classes */
+.font-size-large, .font-size-large * {
+  font-size: 1.125rem !important;
+}
+
+.font-size-xlarge, .font-size-xlarge * {
+  font-size: 1.25rem !important;
+}
+
+.dyslexic-font, .dyslexic-font * {
+  font-family: 'OpenDyslexic', 'Comic Sans MS', sans-serif !important;
+  letter-spacing: 0.08em !important;
+  word-spacing: 0.12em !important;
+}
+
+.high-contrast {
+  filter: contrast(1.25) saturate(1.1) !important;
+}
+
+.grayscale-mode {
+  filter: grayscale(1) !important;
+}
+

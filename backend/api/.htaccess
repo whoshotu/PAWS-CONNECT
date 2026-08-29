@@ -1,0 +1,8 @@
+# Block direct access to configuration files
+<FilesMatch "^config\.php$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+# Ensure Authorization headers are passed through
+SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1

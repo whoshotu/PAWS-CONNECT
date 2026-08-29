@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
-import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { HealthRecordCard } from './HealthRecordCard';
 import { AddHealthRecordModal } from './AddHealthRecordModal';
-import { Plus, Loader2, Activity } from 'lucide-react';
+import { Plus, Loader2, Activity, ClipboardList } from 'lucide-react';
+
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 interface HealthRecord {
   id: string;
@@ -13,6 +14,7 @@ interface HealthRecord {
   record_date: string;
   veterinarian: string;
   attachments: string[];
+  metadata?: Record<string, string>;
 }
 
 interface HealthRecordsListProps {
@@ -21,24 +23,23 @@ interface HealthRecordsListProps {
 }
 
 export function HealthRecordsList({ petId, petName }: HealthRecordsListProps) {
-  const { user } = useAuth();
+  const { session } = useAuth();
   const [records, setRecords] = useState<HealthRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
 
   useEffect(() => {
     loadRecords();
-  }, [petId]);
+  }, [petId, session]);
 
   const loadRecords = async () => {
+    if (!session) return;
     try {
-      const { data, error } = await supabase
-        .from('health_records')
-        .select('*')
-        .eq('pet_id', petId)
-        .order('record_date', { ascending: false });
-
-      if (error) throw error;
+      const res = await fetch(`${API_URL}/health.php?pet_id=${petId}`, {
+        headers: { 'Authorization': `Bearer ${session}` }
+      });
+      if (!res.ok) throw new Error('Failed to load health records');
+      const data = await res.json();
       setRecords(data || []);
     } catch (error) {
       console.error('Error loading health records:', error);
@@ -48,28 +49,14 @@ export function HealthRecordsList({ petId, petName }: HealthRecordsListProps) {
   };
 
   const handleDelete = async (recordId: string) => {
-    if (!confirm('Are you sure you want to delete this health record?')) return;
+    if (!confirm('Are you sure you want to delete this health record?') || !session) return;
 
     try {
-      const { error } = await supabase
-        .from('health_records')
-        .delete()
-        .eq('id', recordId);
-
-      if (error) throw error;
-
-      if (user) {
-        const ipResponse = await fetch('https://api.ipify.org?format=json');
-        const { ip } = await ipResponse.json();
-
-        await supabase.from('audit_logs').insert({
-          user_id: user.id,
-          action: 'health_record_deleted',
-          resource_type: 'health_records',
-          resource_id: recordId,
-          ip_address: ip,
-        });
-      }
+      const res = await fetch(`${API_URL}/health.php?id=${recordId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${session}` }
+      });
+      if (!res.ok) throw new Error('Failed to delete health record');
 
       await loadRecords();
     } catch (error) {
@@ -80,44 +67,62 @@ export function HealthRecordsList({ petId, petName }: HealthRecordsListProps) {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+      <div 
+        className="flex flex-col items-center justify-center py-20 bg-gray-50 rounded-2xl border border-gray-100"
+        role="status"
+        aria-live="polite"
+      >
+        <Loader2 className="w-10 h-10 text-blue-600 animate-spin mb-4" aria-hidden="true" />
+        <p className="text-gray-500 font-medium">Loading health records...</p>
+        <span className="sr-only">Loading</span>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Activity className="w-5 h-5 text-blue-600" />
-          <h3 className="text-lg font-semibold text-gray-900">
-            Health Records for {petName}
+    <section className="space-y-6" aria-labelledby="health-records-heading">
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="bg-blue-100 p-2 rounded-lg" aria-hidden="true">
+            <Activity className="w-6 h-6 text-blue-600" />
+          </div>
+          <h3 id="health-records-heading" className="text-2xl font-bold text-gray-900">
+            Health Records for <span className="text-blue-600">{petName}</span>
           </h3>
         </div>
         <button
           onClick={() => setShowAddModal(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors"
+          className="flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 transition-all active:scale-[0.98] shadow-sm shadow-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 w-full sm:w-auto"
+          aria-label={`Add new health record for ${petName}`}
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-5 h-5" aria-hidden="true" />
           Add Record
         </button>
-      </div>
+      </header>
 
       {records.length === 0 ? (
-        <div className="text-center py-12 bg-white rounded-lg border-2 border-dashed border-gray-300">
-          <Activity className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-          <p className="text-gray-600 mb-4">No health records yet</p>
+        <div className="flex flex-col items-center justify-center text-center py-20 bg-white rounded-2xl border border-gray-200 shadow-sm">
+          <div className="bg-blue-50 p-4 rounded-full mb-4" aria-hidden="true">
+            <ClipboardList className="w-12 h-12 text-blue-400" />
+          </div>
+          <h4 className="text-xl font-bold text-gray-900 mb-2">No Health Records Yet</h4>
+          <p className="text-gray-500 max-w-md mx-auto mb-6">
+            Keep track of vaccinations, checkups, medications, and surgeries in one secure place.
+          </p>
           <button
             onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 transition-colors"
+            className="inline-flex items-center gap-2 px-6 py-3 bg-blue-50 text-blue-700 font-semibold rounded-xl hover:bg-blue-100 transition-all focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
-            <Plus className="w-4 h-4" />
-            Add First Record
+            <Plus className="w-5 h-5" aria-hidden="true" />
+            Create First Record
           </button>
         </div>
       ) : (
-        <div className="grid gap-4">
+        <div 
+          className="grid gap-4"
+          role="feed"
+          aria-label="List of health records"
+        >
           {records.map((record) => (
             <HealthRecordCard
               key={record.id}
@@ -135,6 +140,6 @@ export function HealthRecordsList({ petId, petName }: HealthRecordsListProps) {
           onSuccess={loadRecords}
         />
       )}
-    </div>
+    </section>
   );
 }
