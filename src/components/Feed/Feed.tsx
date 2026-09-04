@@ -3,7 +3,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { PostCard } from './PostCard';
 import { CreatePost } from './CreatePost';
 import { AdBanner } from './AdBanner';
-import { Loader2 } from 'lucide-react';
+import { Loader2, PawPrint } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL || '/api';
 
@@ -80,15 +80,15 @@ export function Feed() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6" role="feed" aria-label="Community Feed">
+    <div className="max-w-2xl mx-auto space-y-6" role="feed" aria-label="Pet Feed">
       <CreatePost onPostCreated={handlePostCreated} />
 
       {posts.length === 0 ? (
         <div className="flex flex-col items-center justify-center text-center py-20 bg-white rounded-2xl border border-gray-100 shadow-sm">
           <div className="bg-blue-50 p-4 rounded-full mb-4">
-            <Loader2 className="w-12 h-12 text-blue-400" /> {/* Wait, we should use a different icon like Users or PawPrint, but since I didn't import them, let's use a nice text emoji or just minimal styling */}
+            <PawPrint className="w-12 h-12 text-blue-400" />
           </div>
-          <h4 className="text-xl font-bold text-gray-900 mb-2">Welcome to the Community!</h4>
+          <h4 className="text-xl font-bold text-gray-900 mb-2">Welcome to the Feed!</h4>
           <p className="text-gray-500 max-w-md mx-auto">
             It looks a little quiet here right now. Be the first to share a photo of your pet, or set up a meetup!
           </p>

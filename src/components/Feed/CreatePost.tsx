@@ -103,7 +103,7 @@ export function CreatePost({ onPostCreated }: CreatePostProps) {
           <textarea
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="Share something with the community..."
+            placeholder="Share something with the feed..."
             className="flex-1 resize-none border-0 focus:ring-0 text-gray-900 placeholder-gray-400 min-h-[100px]"
             maxLength={5000}
           />

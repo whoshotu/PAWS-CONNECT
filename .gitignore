@@ -1,2 +1,21 @@
+# --- Build Outputs & Cache ---
+dist/
+.agents/
+
+# --- Dependency Managers ---
 node_modules/
-.env
+
+# --- Environment & Secret Keys ---
+backend/api/config.php
+
+# --- System & IDE Specific Files ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# --- Logs ---
+logs/
+*.log
+npm-debug.log*
+

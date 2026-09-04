@@ -141,7 +141,7 @@ export function AccessibilityWidget() {
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-[9999] flex flex-col items-end">
+    <div className="fixed bottom-6 left-6 z-[9999] flex flex-col items-start">
       {open && (
         <div 
           ref={panelRef}

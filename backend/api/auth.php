@@ -39,16 +39,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $email = $data['email'] ?? '';
         $password = $data['password'] ?? '';
         
+        // Rate limiting: max 5 failed login attempts per IP per 15 minutes
+        $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+        $rateLimitDir = sys_get_temp_dir() . '/pawsconnect_ratelimit/';
+        if (!is_dir($rateLimitDir)) @mkdir($rateLimitDir, 0755);
+        $rateLimitFile = $rateLimitDir . md5($ip) . '.json';
+        
+        $attempts = [];
+        if (file_exists($rateLimitFile)) {
+            $attempts = json_decode(file_get_contents($rateLimitFile), true) ?: [];
+            // Remove attempts older than 15 minutes
+            $attempts = array_filter($attempts, function($ts) { return $ts > time() - 900; });
+        }
+        
+        if (count($attempts) >= 5) {
+            sendJson(["error" => "Too many login attempts. Please try again in 15 minutes."], 429);
+        }
+        
         try {
             $stmt = $pdo->prepare("SELECT * FROM users WHERE email = ?");
             $stmt->execute([$email]);
             $user = $stmt->fetch();
             
             if ($user && password_verify($password, $user['password_hash'])) {
+                // Successful login: clear rate limit for this IP
+                if (file_exists($rateLimitFile)) @unlink($rateLimitFile);
                 $token = generateToken($user['id']);
                 unset($user['password_hash']);
                 sendJson(["token" => $token, "user" => $user]);
             } else {
+                // Failed login: record attempt
+                $attempts[] = time();
+                file_put_contents($rateLimitFile, json_encode(array_values($attempts)));
                 sendJson(["error" => "Invalid credentials"], 401);
             }
         } catch (PDOException $e) {

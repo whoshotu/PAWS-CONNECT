@@ -11,11 +11,21 @@ import { PetsManager } from './components/Pets/PetsManager';
 import { ProfileSettings } from './components/Profile/ProfileSettings';
 import { Settings } from './components/Settings/Settings';
 import { ConsentModal } from './components/Consent/ConsentModal';
+import { LandingPage } from './components/Landing/LandingPage';
 import { Loader2, PawPrint } from 'lucide-react';
 import { AccessibilityWidget } from './components/Accessibility/AccessibilityWidget';
 
 function AuthScreen() {
-  const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>('login');
+  const [mode, setMode] = useState<'landing' | 'login' | 'signup' | 'forgot'>('landing');
+
+  if (mode === 'landing') {
+    return (
+      <LandingPage
+        onLogin={() => setMode('login')}
+        onSignUp={() => setMode('signup')}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-blue-50 flex items-center justify-center p-4">
@@ -67,7 +77,7 @@ function Dashboard() {
             </div>
             <div className="flex flex-col md:flex-row items-center gap-6">
               <p className="text-sm text-gray-600">
-                © 2025 Pawz-Connect. All rights reserved.
+                © 2026 Pawz-Connect. All rights reserved.
               </p>
               <div className="flex gap-4 text-sm">
                 <a href="https://www.iubenda.com/privacy-policy/17009846" rel="noreferrer nofollow" target="_blank" className="text-gray-500 hover:text-blue-600 transition-colors">Privacy Policy</a>
